@@ -998,6 +998,39 @@ cleanUp() {
         rm -rf /etc/v2ray-agent/sing-box/conf/config/* >/dev/null 2>&1
     fi
 }
+# Android 订阅。脚本与模板取自同一分支，避免更新时切回上游。
+readonly agentSource="https://raw.githubusercontent.com/ovslly/v2ray-agent/fix/android-telegram"
+
+# 从标准输入读取模板，节点只从本地文件读取，不将凭据拼入命令行。
+renderSingBoxProfile() {
+    jq -es --slurpfile nodes "$1" '
+        if length != 1 or (.[0].outbounds | type) != "array"
+           or (.[0].route.rules | type) != "array" then error("invalid sing-box template") else .[0] end
+        | if ($nodes | length) != 1 or ($nodes[0] | type) != "array"
+             or ($nodes[0] | length) == 0 then error("expected one nonempty node array") else . end
+        | $nodes[0] as $items
+        | if any($items[]; (.tag | type) != "string" or .tag == "" or (.type | type) != "string"
+                            or .type == "" or (.server | type) != "string" or .server == "")
+          then error("invalid sing-box node") else . end
+        | ($items | map(.tag)) as $tags
+        | ((.outbounds | map(.tag)) + $tags) as $all
+        | if ($all | unique | length) != ($all | length) then error("duplicate outbound tag") else . end
+        | .outbounds |= (map(if has("outbounds") then .outbounds += $tags else . end) + $items)
+    '
+}
+
+# 独立渲染只需要 Bash 和 jq，在任何系统探测、提权和安装操作前退出。
+if [[ "$1" == "--render-sing-box" ]]; then
+    if [[ $# -lt 2 || $# -gt 3 ]]; then
+        echo "Usage: bash install.sh --render-sing-box NODES.json [TEMPLATE.json]" >&2
+        exit 2
+    fi
+    scriptDir=${BASH_SOURCE[0]%/*}
+    [[ "$scriptDir" == "$BASH_SOURCE" ]] && scriptDir=.
+    renderSingBoxProfile "$2" <"${3:-$scriptDir/documents/sing-box.json}"
+    exit $?
+fi
+
 initVar "$1"
 checkSystem
 checkCPUVendor
@@ -2054,9 +2087,9 @@ nginxBlog() {
             #  randomNum=$((RANDOM % 6 + 1))
             randomNum=$(randomNum 1 9)
             if [[ "${release}" == "alpine" ]]; then
-                wget -q -P "${nginxStaticPath}" "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/fodder/blog/unable/html${randomNum}.zip"
+                wget -q -P "${nginxStaticPath}" "${agentSource}/fodder/blog/unable/html${randomNum}.zip"
             else
-                wget -q "${wgetShowProgressStatus}" -P "${nginxStaticPath}" "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/fodder/blog/unable/html${randomNum}.zip"
+                wget -q "${wgetShowProgressStatus}" -P "${nginxStaticPath}" "${agentSource}/fodder/blog/unable/html${randomNum}.zip"
             fi
 
             unzip -o "${nginxStaticPath}html${randomNum}.zip" -d "${nginxStaticPath}" >/dev/null
@@ -2069,9 +2102,9 @@ nginxBlog() {
         rm -rf "${nginxStaticPath}*"
 
         if [[ "${release}" == "alpine" ]]; then
-            wget -q -P "${nginxStaticPath}" "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/fodder/blog/unable/html${randomNum}.zip"
+            wget -q -P "${nginxStaticPath}" "${agentSource}/fodder/blog/unable/html${randomNum}.zip"
         else
-            wget -q "${wgetShowProgressStatus}" -P "${nginxStaticPath}" "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/fodder/blog/unable/html${randomNum}.zip"
+            wget -q "${wgetShowProgressStatus}" -P "${nginxStaticPath}" "${agentSource}/fodder/blog/unable/html${randomNum}.zip"
         fi
 
         unzip -o "${nginxStaticPath}html${randomNum}.zip" -d "${nginxStaticPath}" >/dev/null
@@ -5773,9 +5806,9 @@ updateNginxBlog() {
         rm -rf "${nginxStaticPath}*"
 
         if [[ "${release}" == "alpine" ]]; then
-            wget -q -P "${nginxStaticPath}" "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/fodder/blog/unable/html${selectInstallNginxBlogType}.zip"
+            wget -q -P "${nginxStaticPath}" "${agentSource}/fodder/blog/unable/html${selectInstallNginxBlogType}.zip"
         else
-            wget -q "${wgetShowProgressStatus}" -P "${nginxStaticPath}" "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/fodder/blog/unable/html${selectInstallNginxBlogType}.zip"
+            wget -q "${wgetShowProgressStatus}" -P "${nginxStaticPath}" "${agentSource}/fodder/blog/unable/html${selectInstallNginxBlogType}.zip"
         fi
 
         unzip -o "${nginxStaticPath}html${selectInstallNginxBlogType}.zip" -d "${nginxStaticPath}" >/dev/null
@@ -6367,23 +6400,16 @@ removeUser() {
 # 更新脚本
 updateV2RayAgent() {
     echoContent skyBlue "\n进度  $1/${totalProgress} : 更新v2ray-agent脚本"
-    rm -rf /etc/v2ray-agent/install.sh
-    if [[ "${release}" == "alpine" ]]; then
-        wget -c -q -P /etc/v2ray-agent/ -N --no-check-certificate "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/install.sh"
-    else
-        wget -c -q "${wgetShowProgressStatus}" -P /etc/v2ray-agent/ -N --no-check-certificate "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/install.sh"
+    local tmp
+    tmp=$(mktemp /etc/v2ray-agent/install.sh.XXXXXX) || return 1
+    if ! wget -q -T 20 -O "$tmp" "${agentSource}/install.sh" ||
+        ! grep -q '^renderSingBoxProfile()' "$tmp" || ! bash -n "$tmp" ||
+        ! chmod 700 "$tmp" || ! mv -f "$tmp" /etc/v2ray-agent/install.sh; then
+        rm -f -- "$tmp"
+        echoContent red " ---> 更新失败，原脚本已保留"
+        return 1
     fi
-
-    sudo chmod 700 /etc/v2ray-agent/install.sh
-    local version
-    version=$(grep '当前版本：v' "/etc/v2ray-agent/install.sh" | awk -F "[v]" '{print $2}' | tail -n +2 | head -n 1 | awk -F "[\"]" '{print $1}')
-
-    echoContent green "\n ---> 更新完毕"
-    echoContent yellow " ---> 请手动执行[vasma]打开脚本"
-    echoContent green " ---> 当前版本：${version}\n"
-    echoContent yellow "如更新不成功，请手动执行下面命令\n"
-    echoContent skyBlue "wget -P /root -N --no-check-certificate https://raw.githubusercontent.com/mack-a/v2ray-agent/master/install.sh && chmod 700 /root/install.sh && /root/install.sh"
-    echo
+    echoContent green "\n ---> 脚本已更新，请重新执行 vasma"
     exit 0
 }
 
@@ -9010,6 +9036,15 @@ initRandomSalt() {
     done
     echo "${initCustomPath}"
 }
+# 渲染成功后再替换对外文件。菜单查看和后台更新共用此路径。
+publishSingBoxProfile() (
+    local nodes="$1" target="$2" tmp
+    tmp=$(mktemp "${target}.tmp.XXXXXX") || return 1
+    trap 'rm -f -- "$tmp"' EXIT
+    renderSingBoxProfile "$nodes" <<<"$singBoxTemplate" >"$tmp" || return 1
+    chmod 644 "$tmp" && mv -f -- "$tmp" "$target"
+)
+
 # 订阅
 subscribe() {
     readInstallProtocolType
@@ -9064,6 +9099,7 @@ subscribe() {
                 fi
             fi
             local subscribePortLocal="${subscribePort}"
+            local singBoxTemplate=
             find /etc/v2ray-agent/subscribe_local/default/* | while read -r email; do
                 email=$(echo "${email}" | awk -F "[d][e][f][a][u][l][t][/]" '{print $2}')
 
@@ -9088,6 +9124,21 @@ subscribe() {
                         currentDomain="$(getPublicIP):${subscribePort}"
                     else
                         currentDomain="${currentHost}:${subscribePort}"
+                    fi
+                fi
+                local singBoxReady=none
+                if [[ -f "/etc/v2ray-agent/subscribe_local/sing-box/${email}" ]]; then
+                    local nodes="/etc/v2ray-agent/subscribe_local/sing-box/${email}"
+                    singBoxReady=no
+                    if [[ -z "$singBoxTemplate" ]] && ! singBoxTemplate=$(wget -q -T 20 -O - "${agentSource}/documents/sing-box.json"); then
+                        singBoxTemplate=
+                        echoContent red " ---> 下载 sing-box 模板失败，未替换此账号的配置"
+                    elif ! publishSingBoxProfile "$nodes" "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}"; then
+                        echoContent red " ---> sing-box 配置生成失败，未替换此账号的配置"
+                    elif ! cp "$nodes" "/etc/v2ray-agent/subscribe/sing-box_profiles/${emailMd5}"; then
+                        echoContent red " ---> sing-box 节点列表更新失败"
+                    else
+                        singBoxReady=yes
                     fi
                 fi
                 if [[ -z "${showStatus}" ]]; then
@@ -9116,20 +9167,8 @@ subscribe() {
                         fi
 
                     fi
-                    # sing-box
-                    if [[ -f "/etc/v2ray-agent/subscribe_local/sing-box/${email}" ]]; then
-                        cp "/etc/v2ray-agent/subscribe_local/sing-box/${email}" "/etc/v2ray-agent/subscribe/sing-box_profiles/${emailMd5}"
-
-                        echoContent skyBlue " ---> 下载 sing-box 通用配置文件"
-                        if [[ "${release}" == "alpine" ]]; then
-                            wget -O "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}" -q "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/documents/sing-box.json"
-                        else
-                            wget -O "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}" -q "${wgetShowProgressStatus}" "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/documents/sing-box.json"
-                        fi
-
-                        jq ".outbounds=$(jq ".outbounds|map(if has(\"outbounds\") then .outbounds += $(jq ".|map(.tag)" "/etc/v2ray-agent/subscribe_local/sing-box/${email}") else . end)" "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}")" "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}" >"/etc/v2ray-agent/subscribe/sing-box/${emailMd5}_tmp" && mv "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}_tmp" "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}"
-                        jq ".outbounds += $(jq '.' "/etc/v2ray-agent/subscribe_local/sing-box/${email}")" "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}" >"/etc/v2ray-agent/subscribe/sing-box/${emailMd5}_tmp" && mv "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}_tmp" "/etc/v2ray-agent/subscribe/sing-box/${emailMd5}"
-
+                    # sing-box 配置已生成，这里仅展示链接
+                    if [[ "$singBoxReady" == yes ]]; then
                         echoContent skyBlue "\n----------sing-box订阅----------\n"
                         echoContent yellow "url:${subscribeType}://${currentDomain}/s/sing-box/${emailMd5}\n"
                         echoContent yellow "在线二维码:https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${subscribeType}://${currentDomain}/s/sing-box/${emailMd5}\n"
@@ -9140,7 +9179,7 @@ subscribe() {
                     fi
 
                     echoContent skyBlue "--------------------------------------------------------------"
-                else
+                elif [[ "$singBoxReady" != no ]]; then
                     echoContent green " ---> email:${email}，订阅已更新，请使用客户端重新拉取"
                 fi
 
@@ -9254,6 +9293,21 @@ switchAlpn() {
     reloadCore
 }
 
+# 兼容不同版本的命令行输出，忽略 Xray 的额外 Hash32 行。
+parseRealityKeyPair() {
+    local label value
+    realityPrivateKey=
+    realityPublicKey=
+    while IFS=: read -r label value; do
+        value=${value//[[:space:]]/}
+        case "${label//[[:space:]]/}" in
+        PrivateKey|Privatekey) realityPrivateKey=$value ;;
+        PublicKey|Publickey|Password|'Password(PublicKey)') realityPublicKey=$value ;;
+        esac
+    done
+    [[ "$realityPrivateKey" =~ ^[a-zA-Z0-9_-]{43}$ && "$realityPublicKey" =~ ^[a-zA-Z0-9_-]{43}$ ]]
+}
+
 # 初始化realityKey
 initRealityKey() {
     echoContent skyBlue "\n生成Reality key\n"
@@ -9268,18 +9322,20 @@ initRealityKey() {
         realityPublicKey=${currentRealityPublicKey}
     fi
     if [[ -z "${realityPrivateKey}" ]]; then
+        local keyOutput
         if [[ "${selectCoreType}" == "2" || "${coreInstallType}" == "2" ]]; then
-            realityX25519Key=$(/etc/v2ray-agent/sing-box/sing-box generate reality-keypair)
-            realityPrivateKey=$(echo "${realityX25519Key}" | head -1 | awk '{print $2}')
-            realityPublicKey=$(echo "${realityX25519Key}" | tail -n 1 | awk '{print $2}')
-            echo "publicKey:${realityPublicKey}" >/etc/v2ray-agent/sing-box/conf/config/reality_key
+            keyOutput=$(/etc/v2ray-agent/sing-box/sing-box generate reality-keypair) || exit 1
         else
-            realityX25519Key=$(/etc/v2ray-agent/xray/xray x25519)
-            realityPrivateKey=$(echo "${realityX25519Key}" | head -1 | awk '{print $3}')
-            realityPublicKey=$(echo "${realityX25519Key}" | tail -n 1 | awk '{print $3}')
+            keyOutput=$(/etc/v2ray-agent/xray/xray x25519) || exit 1
+        fi
+        if ! parseRealityKeyPair <<<"$keyOutput"; then
+            echoContent red " ---> 无法读取 REALITY 密钥，已停止生成配置"
+            exit 1
+        fi
+        if [[ "${selectCoreType}" == "2" || "${coreInstallType}" == "2" ]]; then
+            echo "publicKey:${realityPublicKey}" >/etc/v2ray-agent/sing-box/conf/config/reality_key || exit 1
         fi
     fi
-    echoContent green "\n privateKey:${realityPrivateKey}"
     echoContent green "\n publicKey:${realityPublicKey}"
 }
 # 检查reality域名是否符合
@@ -9705,7 +9761,7 @@ menu() {
     echoContent red "\n=============================================================="
     echoContent green "作者：mack-a"
     echoContent green "当前版本：v3.4.14"
-    echoContent green "Github：https://github.com/mack-a/v2ray-agent"
+    echoContent green "Github：https://github.com/ovslly/v2ray-agent/tree/fix/android-telegram"
     echoContent green "描述：八合一共存脚本\c"
     showInstallStatus
     checkWgetShowProgress
