@@ -1,0 +1,141 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Telegram 双线路配置 · sing-box</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f7;color:#173344;font:15px/1.65 system-ui,'Microsoft YaHei',sans-serif}main{max-width:750px;margin:32px auto;padding:0 18px}header,section{padding:23px;border-radius:18px;background:white;margin:14px 0;border:1px solid #dce5e7}header{background:#102b3b;color:#fff;border:0}h1,h2,p{margin:0}h1{font-size:clamp(23px,4.8vw,30px);margin:7px 0}h2{font-size:18px}small{color:#556b76;font-size:14px}header small{color:#8ee9d9;letter-spacing:1px}header p{color:#dae9ed}label{display:block;font-weight:600;margin:14px 0 6px}button,input,select{font:inherit;max-width:100%}input:not([type=checkbox]),select{width:100%;margin-bottom:6px;padding:10px;border-radius:9px;background:#f5f8f8;border:1px solid #c6d5d7;color:inherit}input::file-selector-button{color:#155d58;font-weight:600;border:none;background:#dceeea;padding:7px 12px;border-radius:7px;margin-right:9px;cursor:pointer}input[type=checkbox]{accent-color:#16665d}button{border:0;padding:12px 17px;background:#006757;color:white;font-weight:600;border-radius:10px;margin:7px 0;cursor:pointer}button+button{background:transparent;color:#164458}button:disabled{opacity:.45;cursor:default}button:hover{filter:brightness(1.1)}#status{font-size:14px;overflow-wrap:anywhere;color:#126254}#status.bad,#warn{color:#a53618}summary{cursor:pointer;font-weight:600}details{margin:11px 0}footer{font-size:13px;color:#48616b;padding:0 4px 20px}b{color:#137469}section p{margin:6px 0}label.option{font-weight:400} @media(max-width:460px){main{margin:12px auto;padding:0 11px}section,header{padding:17px}button{padding:12px}}
+</style></head><body><main>
+<header><small>sing-box 安卓版　 /　 本地处理</small><h1>Telegram 双线路配置</h1><p>把两台服务器合并到一份本地配置。Telegram 走 HY2，其他应用保留原来的分流规则。</p></header>
+<section><h2>1　选择主配置</h2>
+<label for="base">原服务器的 android.json</label>
+<input type="file" id="base" accept=".json,application/json">
+<small>在原 VPS 用 vasma 选择 7 → 7 导出。保留其中的 VLESS 节点、国内直连和 DNS 设置。</small>
+</section>
+<section><h2>2　添加能正常通话的 HY2 节点</h2>
+<label for="extra">另一台服务器的 sing-box JSON</label><input type="file" id="extra" accept=".json,application/json">
+<label for="uri">或粘贴 HY2 节点链接</label>
+<input type="password" autocomplete="off" id="uri" spellcheck="false" placeholder="hysteria2://… 或 hy2://…">
+<small>文件和链接任选一种。只提取所选 HY2 节点，不复制第二份配置的分流规则。</small>
+<div id="picker" hidden><label for="choice">选择已验证通话的节点</label><select id="choice"></select></div>
+<label hidden id="warn" style="display:none"><input type="checkbox" id="risk"> 此节点关闭了 TLS 证书验证。已了解风险并沿用原设置。</label>
+</section>
+<section><h2>3　生成手机配置</h2>
+<p><b>默认</b>　规则模式下，匹配 Telegram 的公网流量（含消息、文件和通话）将优先使用 HY2。</p>
+<label class="option"><input type="checkbox" id="also"> 同时让「语音通话」组使用 HY2，包括 WhatsApp、Signal、Discord 和 Messenger 的匹配流量。</label>
+<button id="save">下载 android-hy2.json</button> <button id="clear">清空</button>
+<p role="status" aria-live="polite" id="status">选择两份配置，或选择主配置并粘贴 HY2 链接。</p>
+</section>
+<section><h2>在手机上测试</h2>
+<p>把新文件作为独立的本地配置导入 sing-box，启动 VPN，保持「规则」模式。检查「Telegram」组选择了「HY2 · 通话线路」，「手动切换」组选择原来的 VLESS。</p>
+<details><summary>如何做对照测试</summary><p>保持同一网络、同一联系人和同一份配置。挂断后将「Telegram」组改成「手动切换」，重新连接 VPN 再拨一次。切回「HY2 · 通话线路」后再测。只切换分组能比较两条线路的表现，无法单独判断协议是否有问题。</p><p>若仍无法接通，检查 Telegram 内置代理是否关闭，临时把「隐私与安全 → 通话 → 点对点」设为「无人」，保持其他选项不变再测。安卓若无法识别应用包名，通话对端的 IP 可能无法匹配 Telegram 规则。</p></details>
+</section><footer>请下载到本机后用浏览器打开。本页无网络请求，不保留输入。导出的 JSON 含两台服务器的凭据，请妥善保管，不要发送给他人。原配置不会被覆盖。</footer>
+</main><script>
+"use strict";
+function check(ok,msg){if(!ok)throw new Error(msg)}
+const safePort=n=>/^\d+$/.test(n)&&+n>=1&&+n<=65535;
+function uriNode(s){
+ const m=/^(?:hy2|hysteria2):\/\/([^/?#]+)(?:\/)?(?:\?([^#]*))?(?:#.*)?$/i.exec(s);
+ check(m,"链接格式有误，请使用完整的 HY2 分享链接。");
+ const split=m[1].lastIndexOf("@");
+ check(split>0,"分享链接缺少认证信息。");
+ const password=decodeURIComponent(m[1].slice(0,split));
+ const addr=/^(\[[\da-f:.]+\]|[^\s:/@?#]+)(?::([\d,-]+))?$/i.exec(m[1].slice(split+1));
+ check(addr,"请检查服务器地址和端口，IPv6 需带方括号。");
+ const host=addr[1].replace(/^\[|\]$/g,"");
+ const q=new URLSearchParams(m[2]||"");
+ const supported=["sni","peer","insecure","allowInsecure","alpn","obfs","obfs-password","mport","upmbps","downmbps"];
+ for(const k of q.keys())check(supported.includes(k)&&q.getAll(k).length===1,"链接含额外或重复参数，无法保证等效转换。请改用能通话的 sing-box JSON。");
+ const ins=q.get("insecure")??q.get("allowInsecure")??"0";
+ check(["1","0","true","false"].includes(ins)&&!(q.has("insecure")&&q.has("allowInsecure")),"证书校验参数有冲突，请使用 JSON。");
+ const n={type:"hysteria2",server:host,password,tls:{enabled:true}};
+ const sni=q.get("sni")||q.get("peer");
+ if(sni)n.tls.server_name=sni;
+ if(ins==="1"||ins==="true")n.tls.insecure=true;
+ if(q.get("alpn"))n.tls.alpn=q.get("alpn").split(",");
+ if(q.get("obfs")||q.get("obfs-password")){
+  check(q.get("obfs")==="salamander"&&q.get("obfs-password"),"该混淆格式需通过原生 sing-box JSON 导入。");
+  n.obfs={type:"salamander",password:q.get("obfs-password")};
+ }
+ for(const k of ["up","down"])if(q.has(k+"mbps")){
+  const value=Number(q.get(k+"mbps"));
+  check(Number.isSafeInteger(value)&&value>=0,"速率参数格式异常，请选择 JSON。");
+  if(value)n[k+"_mbps"]=value;
+ }
+ const ports=q.get("mport")||addr[2]||"443";
+ if(safePort(ports))n.server_port=+ports;
+ else n.server_ports=ports.split(",").map(x=>{
+  const r=x.split("-");if(r.length===1)r.push(r[0]);
+  check(r.length===2&&r.every(safePort)&&+r[0]<=+r[1],"端口或端口范围无效。");
+  return r.join(":");
+ });
+ return n;
+}
+function parseJSON(s){try{return JSON.parse(s.trim())}catch{throw new Error("无法读取标准 JSON。请检查文件格式，或改用 HY2 分享链接。")}}
+function listHy(s){
+ if(/^(hy2|hysteria2):\/\//i.test(s.trim()))return [uriNode(s.trim())];
+ const obj=parseJSON(s), xs=Array.isArray(obj)?obj:obj?.outbounds||[obj];
+ check(Array.isArray(xs),"未找到节点列表。");
+ const nodes=xs.filter(x=>x?.type==="hysteria2");
+ check(nodes.length,"这份文件没有原生 hysteria2 节点，请使用 sing-box JSON 或 HY2 分享链接。");
+ return nodes;
+}
+function mergeProfiles(original,hy,other){
+ const cfg=JSON.parse(JSON.stringify(original)),os=cfg?.outbounds,rules=cfg?.route?.rules;
+ check(Array.isArray(os)&&Array.isArray(rules)&&os.some(x=>x.type==="vless")&&cfg.inbounds?.some(i=>i.type==="tun"),"主文件需要使用 7 → 7 导出的安卓 VLESS 配置。");
+ const node=JSON.parse(JSON.stringify(hy));
+ check(node.type==="hysteria2"&&typeof node.server==="string"&&node.server&&node.tls?.enabled===true&&typeof node.password==="string"&&node.password,"HY2 节点缺少服务器、密码或 TLS 设置。");
+ check(node.network!=="tcp"&&!node.detour&&!node.domain_resolver&&!node.tls?.certificate_path&&!node.tls?.client_certificate_path&&!node.tls?.client_key_path&&!node.bind_interface&&!node.realm,"HY2 节点限制为 TCP 或依赖其他配置，无法单独复制。请用独立节点。");
+ check((Number.isInteger(node.server_port)&&safePort(node.server_port))||(Array.isArray(node.server_ports)&&node.server_ports.length&&node.server_ports.every(s=>{const p=s.split(":");return p.length===2&&p.every(safePort)&&+p[0]<=+p[1]})),"HY2 端口无效。");
+ const tag="HY2 · 通话线路";
+ check(!os.some(x=>x.tag===tag),"这份文件已合并过，请从原始 android.json 开始。");
+ node.tag=tag;
+ const target=other?["Telegram","语音通话"]:["Telegram"];
+ for(const name of target){
+  const group=os.find(o=>o.type==="selector"&&o.tag===name);
+  check(group&&Array.isArray(group.outbounds)&&rules.some(r=>r.outbound===name&&r.package_name?.length),"没有找到对应的应用分组，请使用新版脚本导出的 android.json。");
+  group.outbounds.unshift(tag);group.default=tag;
+ }
+ os.push(node);
+ if(cfg.experimental?.clash_api)cfg.experimental.clash_api.default_mode="rule";
+ if(cfg.experimental?.cache_file)cfg.experimental.cache_file.cache_id="tg-hy2-"+(other?"apps":"tg")+"-"+Date.now().toString(36);
+ return cfg;
+}
+const el=id=>document.getElementById(id);
+const state=(msg,bad=false)=>{el("status").textContent=msg;el("status").className=bad?"bad":""};
+let candidates=[],serial=0;
+async function readFile(file){check(file&&file.size>0&&file.size<8388608,"请选择有效的本地配置文件（小于 8 MB）。");return file.text()}
+function message(e){return e.constructor===Error?e.message:"解析失败，请检查文件格式或分享链接的编码。"}
+function showRisk(){const insecure=candidates[+el("choice").value]?.tls?.insecure===true;el("warn").style.display=insecure?"block":"none";el("warn").hidden=!insecure;el("risk").checked=false}
+async function refresh(source){
+ const id=++serial;
+ if(source==="uri")el("extra").value="";else el("uri").value="";
+ candidates=[];el("choice").replaceChildren();el("picker").hidden=true;showRisk();
+ try{
+  const s=source==="uri"?el("uri").value.trim():await readFile(el("extra").files[0]);
+  if(id!==serial)return;
+  if(!s){state("请添加能正常通话的 HY2 节点。");return}
+  candidates=listHy(s);
+  candidates.forEach((x,i)=>{el("choice").add(new Option((i+1)+" · "+String(x.tag||"Hysteria 2").slice(0,64),String(i)))});
+  el("picker").hidden=candidates.length<2;showRisk();
+  state(candidates.length===1?"已识别 1 个 HY2 节点。":"有多个 HY2 节点，请选择能通话的那一个。")
+ }catch(e){if(id===serial)state(message(e),true)}
+}
+el("extra").onchange=()=>refresh("extra");el("uri").oninput=()=>refresh("uri");el("choice").onchange=showRisk;
+el("save").onclick=async()=>{
+ const id=serial;el("save").disabled=true;
+ try{
+  const cfg=parseJSON(await readFile(el("base").files[0]));
+  if(id!==serial)return;
+  const node=candidates[+el("choice").value];
+  check(node,"请选择第二台服务器的 JSON 或粘贴有效的 HY2 链接。");
+  check(!node.tls?.insecure||el("risk").checked,"请先核对 HY2 的证书校验设置。");
+  const result=mergeProfiles(cfg,node,el("also").checked);
+  const href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=href;a.download="android-hy2.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),45000);
+  state("配置已生成，请查看浏览器下载记录。将新文件导入安卓 sing-box，保留原配置以便回退。")
+ }catch(e){state(message(e),true)}finally{el("save").disabled=false}
+};
+function reset(){serial++;candidates=[];for(const key of ["base","extra","uri"])el(key).value="";el("choice").replaceChildren();el("picker").hidden=true;el("also").checked=false;showRisk();state("已清空本页输入。")}
+el("clear").onclick=reset;window.addEventListener("pagehide",reset);
+</script></body></html>
