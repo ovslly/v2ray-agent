@@ -1,119 +1,96 @@
 # v2ray-agent
 
-> [Thanks for non-commercial open source development authorization by JetBrains](https://www.jetbrains.com/?from=v2ray-agent)
+## Android sing-box profiles
 
-> [Thanks for non-commercial open source development authorization by JetBrains]( https://www.jetbrains.com/?from=v2ray-agent)
+Branch `fix/android-telegram` follows [mack-a v3.6.2](https://github.com/mack-a/v2ray-agent/commit/b66eb9bb8d686e9acd3ff59f7b38666254825478). The standard installer retrieves updates and profiles from this branch. Cores and rule sets come from their respective projects.
 
-> [English Version](https://github.com/mack-a/v2ray-agent/blob/master/documents/en/README_EN.md)
+1. Back up existing server settings. If this branch is already installed, run `vasma`, select `17`, then reopen `vasma`. Use the installation command below to switch from upstream. Skip installation for working nodes.
+2. On a fresh VPS, choose `3` and then `1` (Xray) or `2` (sing-box). Specify the REALITY target and SNI as prompted. No owned domain is required. Option 3 reinstalls services, changes existing subscriptions and can stop Nginx.
+3. In `vasma`, choose `7 → 7` and select a user. Download the displayed `android.json` via SFTP and import it as a local profile in sing-box for Android. Keep it private. This creates a local file without hosting a subscription. Use a protocol with a sing-box node export such as VLESS REALITY Vision.
+4. For existing HTTPS subscriptions, regenerate with `7 → 6` and refresh the client. Option `7 → 2` displays existing links. Local files need a fresh export and import.
 
-- [Cloudflare Optimization Solution](https://github.com/mack-a/v2ray-agent/blob/master/documents/optimize_V2Ray.md)
-- [Traffic Relay](https://github.com/mack-a/v2ray-agent/blob/master/documents/traffic_relay.md)
-- [manual self-build tutorial](https://github.com/mack-a/v2ray-agent/blob/master/documents/Cloudflare_install_manual.md)
-- [ssh introductory tutorial](https://www.v2ray-agent.com/2020-12-16-ssh%E5%85%A5%E9%97%A8%E6%95%99%E7%A8%8B)
+In rule mode, private addresses go direct. Telegram and supported calling apps use the selected proxy for public traffic when Android can identify the app. Domain rules and Telegram IP ranges provide additional coverage. Other mainland Chinese destinations go direct. Overseas and unmatched traffic defaults to the selected proxy. STUN is no longer rejected globally. VLESS Vision uses XUDP. Initial startup requires rule-set downloads.
 
-- [TG group](https://t.me/technologyshare), [TG channel-update notification](https://t.me/v2rayAgentChannel), [blog address](https://www.v2ray-agent.com/)
-- **Please give a ⭐ support**
+Run `python3 tests/test_sing_box.py -v` with Bash and jq. Set `SING_BOX` or place the core on PATH to check generated profiles.
 
-* * * 
+- [Thanks to JetBrains for providing non-commercial open source software development authorization](https://www.jetbrains.com/?from=v2ray-agent)
 
-# Catalog
 
-- [1.Script installation](#1vlesstcptlsvlesswstlsvmesstcptlsvmesswstlstrojan-camouflage site-five-in-one coexistence script)
-  - [Features](#Features)
-  - [Notes](#Notes)
-  - [Installation Script](#installation-script)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![Telegram Channel](https://img.shields.io/badge/Telegram-Channel-blue)](https://t.me/v2rayAgentChannel)
+[![Telegram Group](https://img.shields.io/badge/Telegram-Group-blue)](https://t.me/technologyshare)
+[![Official Website](https://img.shields.io/badge/Website-v2ray--agent.com-blue)](https://www.v2ray-agent.com/)
+[![English Version](https://img.shields.io/badge/English-Version-blue)](README_EN.md)
 
-* * * 
-
-# 1.Eight-in-one coexistence script+ Mock Site
-
-- [Cloudflare Getting Started Tutorial](https://github.com/mack-a/v2ray-agent/blob/master/documents/cloudflare_init.md)
+An installation and management script for Xray-core and sing-box, with regular host deployment and standalone Docker Reality deployment.
 
 ## Features
-- Support [Xray-core[XTLS]](https ://github.com/XTLS/Xray-core), [v2ray-core](https://github.com/v2fly/v2ray-core)
-- support VLESS/VMess/trojan protocol
-- supports VLESS/Trojan prepending [VLESS XTLS -> Trojan XTLS], [Trojan XTLS -> VLESS XTLS]
-- Support mutual reading of configuration files between different cores
-- Trojan+TCP+xtls-rprx-direct
-- Support Debian, Ubuntu, Centos systems and mainstream CPU architectures.
-- Support any combination of installation, support for multi-user management, support for DNS streaming media unlock, support for adding multiple ports, [support any door to unlock Netflix](https://github.com/mack-a/v2ray-agent/blob/master/documents/netflix/dokodemo-unblock_netflix.md)
-- support to keep tls certificate after uninstall
-- support for IPv6, [IPv6 note](https://github.com/mack-a/v2ray-agent/blob/master/documents/ipv6_help.md)
-- Support WARP offload, IPv6 offload
-- Support BT download management, log management, domain name blacklist management, core management, camouflage site management
-- [Support custom certificate installation](https://github.com/mack-a/v2ray-agent/blob/master/documents/install_tls.md)
 
-## Supported installation types
+*   **Multi-core Support:** Supports Xray-core and sing-box, either separately or in combination.
+*   **Multi-protocol Support:** Supports VLESS (TLS, Reality, XHTTP), VMess, Trojan, Hysteria2, Tuic, NaiveProxy, AnyTLS, and standalone SOCKS5 inbound.
+*   **TLS and Reality:** TLS protocols can use acme.sh for automatic certificate issuance and renewal; Reality supports deployment without a domain.
+*   **Easy Management:** Provides menus for users, configurations, core versions, logs, and certificates, with QR codes and client node output.
+*   **Subscription Support:** Generates and manages subscription links, including remote subscription configuration.
+*   **Traffic Routing:** Provides WARP/WireGuard (IPv4/IPv6), IPv6, SOCKS5, DNS, VMess+WS, and SNI reverse-proxy routing.
+*   **Network Policy Management:** Supports Hysteria2 port hopping, domain blacklists, and BT/P2P download restrictions.
+*   **Docker Reality:** Runs VLESS-Reality in Docker without a domain, with Vision, XHTTP, or combined modes and both interactive and CLI operation.
+*   **For more content, please visit the [Official Website](https://www.v2ray-agent.com/categories/jiao-cheng), [Backup](https://www.592083.com/categories/jiao-cheng)**
 
-- VLESS+TCP+TLS
-- VLESS+TCP+xtls-rprx-direct
-- VLESS+gRPC+TLS [support CDN, IPv6, delay Low]
-- VLESS+WS+TLS [support CDN, IPv6]
-- Trojan+TCP+TLS [**recommended**]
-- Trojan+gRPC+TLS [support CDN, IPv6, low latency]
-- VMess+WS+TLS [support CDN, IPv6]
+## Requirements
 
-## Route recommendation
+*   **Regular installation:** Linux with root privileges; CentOS, Debian, Ubuntu, and Alpine are supported on amd64/x86_64 and arm64/aarch64.
+*   **Docker Reality:** Linux with root or sudo privileges and a running Docker daemon; the script can offer to install Docker interactively.
 
-- [CN2 GIA](https://github.com/mack-a/v2ray-agent/blob/master/documents/donation_aff.md#1cn2-gia)
-- Shanghai CN2+HK
-- [AS9929]( https://github.com/mack-a/v2ray-agent/blob/master/documents/donation_aff.md#2%E8%81%94%E9%80%9A-as9929a%E7%BD%91)
-- [AS4837](https://github.com/mack-a/v2ray-agent/blob/master/documents/donation_aff.md#3%E8%81%94%E9%80%9A-as4837%E6%99%AE%E9%80%9A%E6%B0%91%E7%94%A8%E7%BD%91)
-- [Unicom Japan Softbank](https://github.com/mack-a/v2ray-agent/blob/master/documents/donation_aff.md#4%E8%81%94%E9%80%9A-%E6%97%A5%E6%9C%AC%E8%BD%AF%E9%93%B6)
-- Unicom+ Taiwan TFN
-- China Unicom+NTT
-- Guangzhou Mobile/Zhushift+HKIX/CMI/NTT
-- Guangzhou Mobile/CN2+Cloudflare+ Global
-- Guangzhou Mobile/CN2/South Union+Hong Kong AZ+Global
-- Transit+cloudflare+Landing Machine【Kela Global】
+## Quick Start
 
-## Precautions
+### Installation
 
-- **Modify Cloudflare->SSL/TLS->Overview->Full**
-- **Cloudflare ---> Clouds parsed by A record must be gray [if not gray, it will affect the automatic renewal certificate of scheduled tasks]**
-- **If you use CDN and direct connection at the same time, turn off Yunduo + self-selected IP, refer to the above [Cloudflare optimization plan](https://github.com/mack-a/v2ray-agent/blob/master/documents/optimize_V2Ray.md)**
-- **Use the pure system to install, if you have installed it with other scripts and you cannot modify the error yourself, please reinstall the system and try to install again**
-- wget: command not found [**Here you need to do it manually Install wget**]
-  , if you have not used Linux, [click to view](https://github.com/mack-a/v2ray-agent/tree/master/documents/install_tools.md) installation tutorial
-- does not support non- root account
-- **If you find Nginx-related problems, please uninstall the self-compiled nginx or reinstall the system**
-- **In order to save time, please bring detailed screenshots or follow the template specifications for feedback, no screenshots or issues that do not follow the specifications Will be closed directly**
-- **Not recommended for GCP users**
-- **Oracle Cloud has an additional firewall that needs to be set manually**
-- **Centos and lower versions of the system are not recommended, if the Centos installation fails, please switch to Debian10 and try again, the script no longer supports Centos6 , Ubuntu 16.x**
-- **[If you don't understand the usage, please check the script usage guide first](https://github.com/mack-a/v2ray-agent/blob/master/documents/how_to_use.md)**
-- ** Oracle Cloud only supports Ubuntu**
-- **If you use gRPC to forward through cloudflare, you need to allow gRPC in cloudflare settings, path: cloudflare Network->gRPC**
-- **gRPC is currently in beta and may not work for the client you use Compatible, if you can't use it, please ignore **
-- ** The problem that the lower version script cannot be started when upgrading the higher version, [please click this link to view the solution](https://github.com/mack-a/v2ray-agent/blob/master/documents/how_to_use.md#4%E4%BD%8E%E7%89%88%E6%9C%AC%E5%8D%87%E7%BA%A7%E9%AB%98%E7%89%88%E6%9C%AC%E5%90%8E%E6%97%A0%E6%B3%95%E5%90%AF%E5%8A%A8%E6%A0%B8%E5%BF%83)**
+```
+cd "$HOME" && tmp=$(mktemp) && wget -O "$tmp" "https://raw.githubusercontent.com/ovslly/v2ray-agent/fix/android-telegram/shell/install_en.sh" && bash -n "$tmp" && chmod 700 "$tmp" && mv -b "$tmp" install.sh && bash install.sh
+```
 
-## Donate
+### Usage
 
-[You can use my AFF to buy VPS donation-blog](https://www.v2ray-agent.com/%E6%82%A8%E5%8F%AF%E4%BB%A5%E9%80%9A%E8%BF%87%E6%88%91%E7%9A%84AFF%E8%B4%AD%E4%B9%B0vps%E6%8D%90%E8%B5%A0)
+After installation, run the following command to open the management menu again:
 
-[You can use my AFF to buy VPS donations - Github](https://github.com/mack-a/v2ray-agent/blob/master/documents/donation_aff.md)
+```
+vasma
+```
 
-[Support donations to me via virtual currency](https://github.com/mack-a/v2ray-agent/blob/master/documents/donation.md)
+### Docker Reality
 
-## Installation script
+```
+wget -P /root -N "https://raw.githubusercontent.com/ovslly/v2ray-agent/fix/android-telegram/shell/docker_reality_en.sh" && chmod 700 /root/docker_reality_en.sh && /root/docker_reality_en.sh
+```
 
-- supports shortcut startup, after installation, enter [**vasma**] in the shell You can open the script, the script execution path [**/etc/v2ray-agent/install.sh**]
+The Docker launcher supports Reality Vision, Reality XHTTP, or both modes. After installation, run `vasmad` to reopen its menu. See the [Docker Reality guide](https://www.v2ray-agent.com/archives/019e1b57-92b3-70ab-8919-cdf8c0bb4fe9).
 
-- Latest Version [recommended]
+## Documentation and Guides
 
-``` 
-wget -P/root -N --no-check-certificate "https://raw.githubusercontent.com/mack-a/v2ray-agent/master/shell/install_en.sh" && mv /root/install_en.sh /root/install.sh && chmod 700 /root/install.sh &&/root/install.sh
-``` 
+*   [From Beginner to Master with the 8-in-1 Script](https://www.v2ray-agent.com/archives/1710141233)
+*   [Quick Script Setup Tutorial](https://www.v2ray-agent.com/archives/1682491479771)
+*   [Script Usage Precautions](https://www.v2ray-agent.com/archives/1679931532764)
+*   [Script Exception Handling](https://www.v2ray-agent.com/archives/1684115970026)   
+*   [VPS Purchasing Guide](https://www.v2ray-agent.com/archives/1679975663984)
+*   [Junk VPS Savior, one-click setup of the latest hysteria2 protocol](https://www.v2ray-agent.com/archives/1697162969693)
+*   [RackNerd Low-cost Unicom AS4837 Package, starting from $10/year](https://www.v2ray-agent.com/archives/racknerdtao-can-zheng-li-nian-fu-10mei-yuan)
+*   [Recommended High-Quality Bandwagon Host Packages](https://www.v2ray-agent.com/archives/2023nian-ban-wa-gong-ji-fang-tui-jian)
+*   [Recommended High-Quality DMIT Packages](https://www.v2ray-agent.com/archives/1679159868033)
 
+## Community & Support
 
-# example image
+*   **Telegram:** [Channel](https://t.me/v2rayAgentChannel) | [Group](https://t.me/technologyshare)
+*   **Website:** [Official](https://www.v2ray-agent.com/) | [Backup](https://www.592083.xyz/)
+*   **Feedback:** [Submit an issue](https://github.com/mack-a/v2ray-agent/issues)
+*   **X:** [Link](https://x.com/v2rayagent)
 
-<img src="https://raw.githubusercontent.com/mack-a/v2ray-agent/master/fodder/install/install.jpg" width=700>
+## Donation
 
-# licence
+Thank you for your attention and support for this open source project. If you find this project helpful, you are welcome to donate in the following ways.
 
-[AGPL-3.0](https://github.com/mack-a/v2ray-agent/blob/master/LICENSE)
+*   [Donate by purchasing a VPS](https://www.v2ray-agent.com/categories/vps)
+*   [Donate to me via cryptocurrency](https://www.v2ray-agent.com/1679123834836)
 
-## Stargazers over time
+## License
 
-[![Stargazers over time](https://starchart.cc/mack-a/v2ray-agent.svg)](https://starchart.cc/mack-a/v2ray-agent)
+This project is licensed under the [AGPL-3.0 License](LICENSE).

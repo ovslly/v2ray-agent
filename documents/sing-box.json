@@ -46,6 +46,21 @@
         "server": "dns_proxy"
       },
       {
+        "domain_suffix": [
+          "whatsapp.com",
+          "whatsapp.net",
+          "signal.org",
+          "signal.art",
+          "discord.com",
+          "discord.gg",
+          "discord.media",
+          "discordapp.com",
+          "discordapp.net",
+          "messenger.com"
+        ],
+        "server": "dns_proxy"
+      },
+      {
         "rule_set": [
           "geosite-private",
           "geosite-cn"
@@ -63,10 +78,9 @@
       "tag": "tun-in",
       "stack": "system",
       "address": [
-        "172.16.0.1/30",
-        "fd00::1/126"
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
       ],
-      "mtu": 1492,
       "auto_route": true,
       "strict_route": true
     },
@@ -106,6 +120,15 @@
         "手动切换",
         "自动选择"
       ]
+    },
+    {
+      "type": "selector",
+      "tag": "语音通话",
+      "outbounds": [
+        "手动切换",
+        "自动选择"
+      ],
+      "default": "手动切换"
     },
     {
       "type": "selector",
@@ -177,11 +200,22 @@
       "default": "direct"
     },
     {
+      "type": "selector",
+      "tag": "漏网之鱼",
+      "outbounds": [
+        "手动切换",
+        "自动选择",
+        "direct"
+      ],
+      "default": "手动切换"
+    },
+    {
       "tag": "direct",
       "type": "direct"
     }
   ],
   "route": {
+    "default_domain_resolver": "dns_direct",
     "rule_set": [
       {
         "tag": "geosite-category-ads-all",
@@ -330,7 +364,8 @@
     ],
     "rules": [
       {
-        "action": "sniff"
+        "action": "sniff",
+        "timeout": "1s"
       },
       {
         "type": "logical",
@@ -360,7 +395,8 @@
       {
         "package_name": [
           "org.telegram.messenger",
-          "org.telegram.messenger.web"
+          "org.telegram.messenger.web",
+          "org.thunderdog.challegram"
         ],
         "outbound": "Telegram"
       },
@@ -372,6 +408,31 @@
         "outbound": "Telegram"
       },
       {
+        "package_name": [
+          "com.whatsapp",
+          "com.whatsapp.w4b",
+          "org.thoughtcrime.securesms",
+          "com.discord",
+          "com.facebook.orca"
+        ],
+        "outbound": "语音通话"
+      },
+      {
+        "domain_suffix": [
+          "whatsapp.com",
+          "whatsapp.net",
+          "signal.org",
+          "signal.art",
+          "discord.com",
+          "discord.gg",
+          "discord.media",
+          "discordapp.com",
+          "discordapp.net",
+          "messenger.com"
+        ],
+        "outbound": "语音通话"
+      },
+      {
         "type": "logical",
         "mode": "or",
         "rules": [
@@ -379,16 +440,7 @@
             "rule_set": "geosite-category-ads-all"
           },
           {
-            "domain_regex": "^stun\\..+"
-          },
-          {
-            "domain_keyword": [
-              "stun",
-              "httpdns"
-            ]
-          },
-          {
-            "protocol": "stun"
+            "domain_keyword": "httpdns"
           }
         ],
         "action": "reject",
@@ -454,7 +506,6 @@
         "outbound": "本地直连"
       }
     ],
-    "final": "手动切换",
-    "default_domain_resolver": "dns_direct"
+    "final": "漏网之鱼"
   }
 }

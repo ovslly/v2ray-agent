@@ -1,131 +1,109 @@
-# Android sing-box 分流版
+# v2ray-agent
 
-此分支基于 [mack-a/v2ray-agent](https://github.com/mack-a/v2ray-agent) 的 v3.4.14。安装脚本、菜单自更新、订阅模板和站点素材均来自 `ovslly/v2ray-agent` 的 `fix/android-telegram` 分支。内核、规则集、系统软件包和第三方工具仍有各自的下载源。
+## 安卓 sing-box 配置导出
 
-## 新 VPS 安装
+本分支 `fix/android-telegram` 基于 [mack-a v3.6.2](https://github.com/mack-a/v2ray-agent/commit/b66eb9bb8d686e9acd3ff59f7b38666254825478)。以下菜单适用于八合一脚本版。脚本更新和配置模板都从本分支拉取，内核及规则库仍由各自项目提供。
 
-以 root 登录 Linux 主机。先确认主目录没有其他同名脚本。执行以下命令会下载脚本、检查 Bash 语法并打开菜单。
+1. **VPS 已有正常节点**。先备份现有配置。已安装本分支的用户可用 `vasma` 选择 `17`，再运行 `vasma`。从原版切换时，请用下方的「安装脚本版」命令打开本分支菜单。仅导出请跳过安装步骤。
+2. **新 VPS**。在下方命令打开的菜单选 `3 一键无域名Reality`，再选 `1 Xray-core` 或 `2 sing-box`。按提示配置 REALITY 目标站点和 SNI，无需自有域名。选项 3 会重装服务、处理已有订阅并可能停用 Nginx。已有节点请勿为导出而重装。
+3. 运行 `vasma`，选 `7 用户管理 → 7 导出安卓 sing-box 配置`，选择账号。用 SFTP 下载提示路径中的 `android.json`，在安卓 sing-box 中添加本地配置，选择文件并启动 VPN。文件含凭据，请勿公开。此操作只在 VPS 上生成文件，无需开通订阅。仅支持有 sing-box 节点输出的协议，推荐 VLESS REALITY Vision。仓库里的模板缺少个人节点，不能单独使用。
+4. 如需更新已有 HTTPS 订阅，选择 `7 → 6` 重新生成并在客户端刷新。`7 → 2` 仅查看订阅。已导入的本地文件需要重新导出并导入。
 
-```bash
-cd "$HOME" && test ! -e install.sh &&
-  wget -O install.sh https://raw.githubusercontent.com/ovslly/v2ray-agent/fix/android-telegram/install.sh &&
-  bash -n install.sh && chmod 700 install.sh && bash install.sh
-```
+### 分流与通话
 
-安装后用 `vasma` 打开菜单。第 17 项只更新本分支脚本，模板更新需要重新生成订阅。保留本分支名称，避免已安装的脚本找不到更新地址。
+默认规则模式下，局域网直连。Telegram 按应用包名、域名和 IP 优先走所选代理。WhatsApp、WhatsApp Business、Signal、Discord、Messenger 按包名及已列域名优先走代理。应用匹配覆盖该应用的全部公网流量，依赖安卓客户端能识别包名。其余国内域名和中国大陆 IP 直连，海外与未命中流量默认走手动选择的节点。保留广告过滤，取消全局 STUN 拦截，VLESS Vision 使用 XUDP。
 
-## 已有节点
+首次启动需联网下载规则集。请先选定可用节点，再分别通过 Wi-Fi 和移动数据测试一对一通话。若仍卡在连接中，可将 Telegram 隐私与安全里的通话点对点设置临时改为「无人」后复测。此设置让通话经 Telegram 中继，可能增加延迟。
 
-旧版 `vasma` 的更新项仍指向上游。已有节点可先在单独的工作目录中离线生成客户端配置，避免覆盖已有安装。不要将节点文件、二维码或订阅链接提交到仓库。
-
-1. 进入此分支的仓库目录。准备一份脚本生成的节点数组，例如 VPS 上的 `/etc/v2ray-agent/subscribe_local/sing-box/<账号>`。只有完整节点数组可以用作输入。
-2. 运行以下命令，新文件保存在当前目录。需要 Bash 和 jq，生成过程无需联网或 root 权限。
-
-```bash
-umask 077
-bash install.sh --render-sing-box nodes.json > android-test.json
-```
-
-3. 命令成功后，安全传输到手机并导入为新的本地配置。原配置保留用于对比和回退。测试文件包含节点凭据。
-4. 使用本分支的在线订阅时，在 `vasma` 中依次选「7 用户管理」和「2 查看订阅」。保留原 Salt 可沿用原地址。刷新手机上的 `/s/sing-box/` 完整订阅。`/s/sing-box_profiles/` 只含节点。缺少域名证书时优先用离线文件，避免用明文 HTTP 传输凭据。
-
-## 分流和通话测试
-
-- 选择「规则」模式。「手动切换」选择目标 VPS，「本地直连」保持 direct，「Telegram」默认跟随手动选择。
-- 私网直连。Telegram 官方 Android 包名、官网版包名和 Telegram 域名及 IP 优先于 STUN 拦截。其他应用的拦截规则保留。国内域名和国内 IP 按规则直连，未匹配的公网连接交给「手动切换」。节点域名用国内 DNS 启动解析，默认查询通过代理。
-- Google Play 版 sing-box 对应用识别有限制，详见 [Android 支持说明](https://sing-box.sagernet.org/en/docs/clients/android/features/)。无法识别包名时主要靠域名和 IP，点对点通话的对方地址可能不在 Telegram 规则集中。
-- 保持同一个节点、网络和联系人，对比两份配置。若仍卡在连接中，可单独测试 Telegram 设置中的「隐私与安全 → 通话 → 点对点 → 从不」。这会改用 Telegram 中继。
-- 测试命令为 `python3 tests/test_sing_box.py -v`。可用环境变量 `SING_BOX` 指定内核绝对路径，未安装内核时只跳过内核校验。
-
----
-
-# Xray-core/sing-box 一键脚本快速安装
+开发检查可在仓库根目录运行 `python3 tests/test_sing_box.py -v`，需要 Bash 和 jq。将 sing-box 加入 PATH 或通过 `SING_BOX` 指定可执行文件以检查生成的配置。
 
 - [感谢 JetBrains 提供的非商业开源软件开发授权](https://www.jetbrains.com/?from=v2ray-agent)
-- [Thanks for non-commercial open source development authorization by JetBrains](https://www.jetbrains.com/?from=v2ray-agent)
 
-- [Upstream English documentation](https://github.com/mack-a/v2ray-agent/blob/master/documents/en/README_EN.md)
-- [VPS选购攻略，避坑指南](https://www.592083.xyz/archives/1679975663984)
-- [TG频道](https://t.me/v2rayAgentChannel)、[TG群组](https://t.me/technologyshare)、[官方网站](https://www.592083.xyz/)
-- [RackNerd低价AS4837套餐，年付10美起](https://www.592083.xyz/archives/racknerdtao-can-zheng-li-nian-fu-10mei-yuan)
-- [传家宝级别搬瓦工（GIA、软银），强烈推荐](https://bandwagonhost.com/aff.php?aff=64917&pid=94)
-- 终极套餐搬瓦工（GIA、软银、CMI），强烈推荐。[THE PLAN v1](https://bandwagonhost.com/aff.php?aff=64917&pid=144)、[THE PLAN v2](https://bandwagonhost.com/aff.php?aff=64917&pid=131)
 
-- **请给个⭐支持一下**
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![Telegram Channel](https://img.shields.io/badge/Telegram-Channel-blue)](https://t.me/v2rayAgentChannel)
+[![Telegram Group](https://img.shields.io/badge/Telegram-Group-blue)](https://t.me/technologyshare)
+[![Official Website](https://img.shields.io/badge/Website-v2ray--agent.com-blue)](https://www.v2ray-agent.com/)
+[![English Version](https://img.shields.io/badge/English-Version-blue)](documents/en/README_EN.md)
 
-# 一、项目介绍
-
-## 核心
-
-- Xray-core
-- sing-box
-
-## 协议
-
-> 以下均使用TLS，支持多种协议组合
-
-- VLESS(Reality、Vision(TCP)、WS、gRPC、XHTTP)
-- VMess(TCP、WS、HTTPUpgrade)
-- Trojan(TCP、gRPC)
-- Hysteria2(sing-box)
-- Tuic(sing-box)
-- NaiveProxy(sing-box)
+基于 Bash 的 Xray-core / sing-box 安装与管理脚本，支持普通主机部署和 Docker Reality 独立部署。
 
 ## 功能
 
-- 支持不同核心之间的配置读取
-- 支持个性化安装单个协议
-- [支持无域名版本的VLESS Reality搭建](https://www.592083.xyz/archives/1708584312877)
-- [支持多种分流用于解锁（wireguard、IPv6、Socks5、DNS、VMess(ws)、SNI反向代理）](https://www.592083.xyz/archives/ba-he-yi-jiao-ben-yu-ming-fen-liu-jiao-cheng)
-- [支持批量添加CDN节点并配合ClashMeta自动优选](https://www.592083.xyz/archives/1684858575649)
-- 支持普通证书和通配符证书自动申请及更新
-- [支持订阅以及多VPS组合订阅](https://www.592083.xyz/archives/1681804748677)
-- 支持批量新增端口[仅支持Xray-core]
-- 支持核心的升级以及回退
-- 支持自主更换伪装站点
-- 支持BT下载管理以及域名黑名单管理
+*   **多核心支持:** 支持 Xray-core 和 sing-box，可按需安装单核心或组合使用.
+*   **多协议支持:** 支持 VLESS（TLS、Reality、XHTTP）、VMess、Trojan、Hysteria2、Tuic、NaiveProxy、AnyTLS，以及独立 SOCKS5 入站.
+*   **TLS 与 Reality:** TLS 协议可通过 acme.sh 自动申请和续订证书；Reality 支持无域名部署.
+*   **易于管理:** 提供菜单管理用户、配置、核心版本、日志和证书，并支持二维码及客户端节点信息输出.
+*   **订阅支持:** 生成和管理订阅链接，支持远程订阅配置.
+*   **分流管理:** 提供 WARP/WireGuard（IPv4/IPv6）、IPv6、SOCKS5、DNS、VMess+WS、SNI 反向代理等分流能力，可用于流媒体等场景.
+*   **网络策略管理:** 支持 Hysteria2 端口跳跃、域名黑名单和 BT/P2P 下载限制.
+*   **Docker Reality:** 无需域名即可通过 Docker 部署 VLESS-Reality，支持 Vision、XHTTP 或同时启用两种模式，并提供交互式和命令行参数模式.
+*   **更多内容请访问[官方网站](https://www.v2ray-agent.com/categories/jiao-cheng)、[备用](https://www.592083.com/categories/jiao-cheng)、[X](https://x.com/v2rayagent)**
 
-# 二、使用指南
+## 环境要求
 
-- [八合一脚本从入门到精通](https://www.592083.xyz/archives/1710141233)
-- [脚本快速搭建教程](https://www.592083.xyz/archives/1682491479771)
-- [垃圾VPS大救星，hysteria2最新协议一键搭建](https://www.592083.xyz/archives/1697162969693)
-- [Tuic V5性能提升及使用方法](https://www.592083.xyz/archives/1687167522196)
-- [Cloudflare优选IP、自动选择最快节点教程](https://www.592083.xyz/archives/1684858575649)
-- [脚本使用注意事项](https://www.592083.xyz/archives/1679931532764)
-- [脚本异常处理](https://www.592083.xyz/archives/1684115970026)
+*   **脚本版:** Linux、root 权限，支持 CentOS、Debian、Ubuntu 和 Alpine；支持 amd64/x86_64、arm64/aarch64.
+*   **Docker Reality:** Linux、root 或 sudo 权限，以及正在运行的 Docker；脚本可在交互模式下提示安装 Docker.
 
-# 三、线路推荐
+## 快速开始
 
-- [VPS选购指南,避坑指南](https://www.592083.xyz/archives/1679975663984)
+### 安装脚本版
 
-## 1.高端
+```
+cd "$HOME" && tmp=$(mktemp) && wget -O "$tmp" "https://raw.githubusercontent.com/ovslly/v2ray-agent/fix/android-telegram/install.sh" && bash -n "$tmp" && chmod 700 "$tmp" && mv -b "$tmp" install.sh && bash install.sh
+```
 
-- [CN2 GIA](https://www.592083.xyz/tags/cn2-gia)
-- [AS9929](https://www.592083.xyz/tags/as9929)
-- [日本软银](https://www.592083.xyz/tags/ruan-yin)
+### 使用
 
-## 2.性价比
+安装后，运行以下命令可再次打开管理菜单:
 
-- [AS4837](https://www.592083.xyz/tags/as4837)
-- [CMI](https://www.592083.xyz/tags/cmi)
+```
+vasma
+```
 
-# 四、安装使用
+### 安装Docker版
+```
+wget -P /root -N "https://raw.githubusercontent.com/ovslly/v2ray-agent/fix/android-telegram/shell/docker_reality.sh" && chmod 700 /root/docker_reality.sh && /root/docker_reality.sh
+```
 
-使用本页顶部的「新 VPS 安装」命令。上游文档中的安装地址指向原版。
+### 使用 
 
-# 五、反馈和建议
+* [Docker Reality 使用说明](https://www.v2ray-agent.com/archives/019e1b57-92b3-70ab-8919-cdf8c0bb4fe9)
+ 
+安装后，运行以下命令可再次打开管理菜单:
 
-- 提交[issue](https://github.com/mack-a/v2ray-agent/issues)、[加入](https://t.me/technologyshare)群聊
+```
+vasmad
+```
 
-# 六、捐赠
+## 文档和指南
 
-- 感谢您对开源项目的关注和支持。如果您觉得这个项目对您有帮助，欢迎通过以下方式进行捐赠。
+*   [SOCKS5 入站与分流出站：简明教程](https://www.v2ray-agent.com/archives/01a1b212-d16c-743c-a4b1-d6150a948bda)
 
-- [购买VPS捐赠](https://www.592083.xyz/categories/vps)
+*   [八合一脚本从入门到精通](https://www.v2ray-agent.com/archives/1710141233)
+*   [脚本快速搭建教程](https://www.v2ray-agent.com/archives/1682491479771)
+*   [脚本使用注意事项](https://www.v2ray-agent.com/archives/1679931532764)
+*   [脚本异常处理](https://www.v2ray-agent.com/archives/1684115970026)   
+*   [VPS选购攻略](https://www.v2ray-agent.com/archives/1679975663984)
+*   [垃圾VPS大救星，hysteria2最新协议一键搭建](https://www.v2ray-agent.com/archives/1697162969693)
+*   [RackNerd低价 联通AS4837套餐，年付10美起](https://www.v2ray-agent.com/archives/racknerdtao-can-zheng-li-nian-fu-10mei-yuan)
+*   [搬瓦工优质套餐推荐](https://www.v2ray-agent.com/archives/2023nian-ban-wa-gong-ji-fang-tui-jian)
+*   [DMIT优质套餐推荐](https://www.v2ray-agent.com/archives/1679159868033)
 
-- [通过虚拟币向我捐赠](https://www.592083.xyz/1679123834836)
+## 社区与支持
 
-# 七、许可证
+*   **Telegram:** [频道](https://t.me/v2rayAgentChannel) | [群组](https://t.me/technologyshare)
+*   **网站:** [官网](https://www.v2ray-agent.com/) | [备用](https://www.592083.xyz/)
+*   **反馈:** [提交 issue](https://github.com/mack-a/v2ray-agent/issues)
+*   **X:** [链接](https://x.com/v2rayagent)
 
-[AGPL-3.0](https://github.com/mack-a/v2ray-agent/blob/master/LICENSE)
+## 捐赠
+
+感谢您对开源项目的关注和支持。如果您觉得这个项目对您有帮助，欢迎通过以下方式进行捐赠。
+
+*   [购买VPS捐赠](https://www.v2ray-agent.com/categories/vps)
+*   [通过虚拟币向我捐赠](https://www.v2ray-agent.com/1679123834836)
+
+## 许可证
+
+本项根据 [AGPL-3.0 许可证](LICENSE) 授权.

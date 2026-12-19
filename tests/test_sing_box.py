@@ -49,7 +49,9 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(out["手动切换"]["outbounds"], [x["tag"] for x in nodes])
         self.assertEqual(out["本地直连"]["default"], "direct")
         self.assertEqual(out["Telegram"]["outbounds"][0], "手动切换")
-        self.assertEqual(config["route"]["final"], "手动切换")
+        self.assertEqual(config["route"]["final"], "漏网之鱼")
+        self.assertEqual(out["漏网之鱼"]["default"], "手动切换")
+        self.assertEqual(out["语音通话"]["default"], "手动切换")
         self.assertEqual(config["dns"]["final"], "dns_proxy")
         self.assertEqual(config["route"]["default_domain_resolver"], "dns_direct")
         self.assertTrue(any(x.get("server") == "dns_direct" and "geosite-cn" in x.get("rule_set", [])
@@ -57,8 +59,11 @@ class ProfileTests(unittest.TestCase):
 
     def test_rule_priority(self):
         rules = self.render([NODE])["route"]["rules"]
-        block = next(i for i, r in enumerate(rules) if r.get("action") == "reject"
-                     and {"protocol": "stun"} in r.get("rules", []))
+        block = next(i for i, r in enumerate(rules) if r.get("action") == "reject")
+        self.assertNotIn("stun", json.dumps(rules).lower())
+        for app in ("com.whatsapp", "com.whatsapp.w4b", "org.thoughtcrime.securesms", "com.discord", "com.facebook.orca"):
+            self.assertTrue(any(app in r.get("package_name", []) and r.get("outbound") == "语音通话"
+                                for r in rules[:block]))
         for key, value in [("package_name", "org.telegram.messenger"),
                            ("package_name", "org.telegram.messenger.web"),
                            ("rule_set", "geoip-telegram"), ("rule_set", "geosite-telegram")]:
@@ -68,6 +73,109 @@ class ProfileTests(unittest.TestCase):
             self.assertTrue(any(tag in r.get("rule_set", []) and r.get("outbound") == "本地直连"
                                 for r in rules))
         self.assertTrue(any(r.get("action") == "hijack-dns" for r in rules[:block]))
+
+    def functions(self, path, *names):
+        src = (ROOT / path).read_text(encoding="utf-8")
+        parts = []
+        for name in names:
+            paren = name == "exportAndroidProfile"
+            start = src.index("\n" + name + "() " + ("(" if paren else "{")) + 1
+            end = src.index("\n)" if paren else "\n}", start) + 2
+            parts.append(src[start:end])
+        return "\n".join(parts) + "\n"
+
+    def test_menu_paths(self):
+        for path in ("install.sh", "shell/install_en.sh"):
+            code = self.functions(path, "menu", "selectCoreInstall", "installXrayReality",
+                                  "installSingBoxReality", "manageAccount")
+            code += """
+HOME=$PWD
+configPath=fixture
+echoContent() { :; }
+showInstallStatus() { :; }
+checkWgetShowProgress() { :; }
+mkdirTools() { :; }
+aliasInstall() { :; }
+readLastInstallationConfig() { :; }
+unInstallSubscribe() { :; }
+handleNginx() { :; }
+installTools() { [[ "$selectCustomInstallType" == ",7," ]]; }
+installXray() { :; }
+installXrayService() { :; }
+installSingBox() { :; }
+installSingBoxService() { :; }
+checkGFWStatue() { :; }
+showAccounts() { :; }
+reinstallCoreConfig() { echo "$*"; }
+exportAndroidProfile() { echo EXPORT; }
+menu
+"""
+            for keys, expected in [("3\n1\n", "xray custom 4 skip"), ("3\n2\n", "sing-box custom 4 skip"),
+                                   ("7\n7\n", "EXPORT")]:
+                with self.subTest(path=path, keys=keys), tempfile.TemporaryDirectory() as d:
+                    run = subprocess.run([BASH, "-c", code], input=keys.encode(), cwd=d,
+                                         capture_output=True, timeout=5)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    self.assertEqual(run.stdout.strip().decode(), expected)
+
+    def test_private_export(self):
+        # Exercise upstream account lookup and node generation. Stub VPS discovery,
+        # file utilities and the network, keeping all input and output in a temp dir.
+        for path, core in [("install.sh", "1"), ("shell/install_en.sh", "2")]:
+            code = self.functions(path, "renderSingBoxProfile", "selectAccountUser", "exportAndroidProfile",
+                                  "collectAccountUsers", "readAccountUsers", "accountUserMatches",
+                                  "accountUserKey", "getRealitySubscriptionPort", "showAccounts", "defaultBase64Code")
+            code += r"""
+configPath=fixture/
+coreInstallType=$1
+currentInstallProtocolType=",7,"
+xrayVLESSRealityVisionPort=443
+singBoxVLESSRealityVisionPort=443
+xrayVLESSRealityServerName=example.net
+singBoxVLESSRealityVisionServerName=example.net
+currentRealityPublicKey=AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA
+singBoxVLESSRealityPublicKey=$currentRealityPublicKey
+getPublicIP() { echo 192.0.2.1; }
+readInstallType() { :; }
+readInstallProtocolType() { :; }
+readConfigHostPathUUID() { :; }
+readSingBoxConfig() { :; }
+echoContent() { :; }
+mkdir() { :; }
+find() { printf '%s\0' fixture/07_VLESS_vision_reality_inbounds.json; }
+basename() { echo 07_VLESS_vision_reality_inbounds; }
+grep() { local value; read -r value; [[ "$value" == *"$2"* ]]; }
+awk() { local name rest; IFS=- read -r name rest; echo "$name"; }
+cat() { while IFS= read -r line; do echo "$line"; done; }
+mktemp() { if (( $# == 1 )); then echo tmp; else echo out; fi; }
+wget() { [[ $5 == tmp/template.json ]]; }
+mv() { jq . "$1" >"$2"; }
+rm() { :; }
+exportAndroidProfile
+"""
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as d:
+                tmp = Path(d) / "tmp"
+                for folder in ("sing-box", "default", "clashMeta"):
+                    (tmp / folder).mkdir(parents=True)
+                (Path(d) / "out").mkdir()
+                shutil.copyfile(ROOT / "documents/sing-box.json", tmp / "template.json")
+                (Path(d) / "fixture").mkdir()
+                source = Path(d) / "fixture/07_VLESS_vision_reality_inbounds.json"
+                users = [("alpha-vision", "00000000-0000-4000-8000-000000000002"), ("demo-vision", NODE["uuid"])]
+                if core == "1":
+                    inbounds = [{}, {"settings": {"clients": [{"email": n, "id": u} for n, u in users]}}]
+                else:
+                    inbounds = [{"users": [{"name": n, "uuid": u} for n, u in users]}]
+                source.write_text(json.dumps({"inbounds": inbounds}), encoding="utf-8")
+                (Path(d) / "export.sh").write_bytes(code.encode())
+                run = subprocess.run([BASH, "export.sh", core], input=b"2\n", cwd=d,
+                                     capture_output=True, timeout=25)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertNotIn(NODE["uuid"].encode(), run.stdout)
+                result = json.loads((Path(d) / "out/android.json").read_bytes())
+                expected = {**NODE, "tag": "demo-vision"}
+                expected["tls"] = {**NODE["tls"], "reality": {**NODE["tls"]["reality"], "short_id": "6ba85179e30d4fc2"}}
+                self.assertEqual(result, self.render([expected]))
 
     def test_fail_closed(self):
         for nodes in ([], {}, [NODE, NODE], [{**NODE, "tag": "Telegram"}], [{"tag": "invalid"}]):
